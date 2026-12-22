@@ -1,0 +1,14 @@
+.gradle/
+.kotlin/
+.idea/
+local.properties
+**/build/
+*.apk
+*.aab
+*.jks
+*.keystore
+.env*
+node_modules/
+server/db/*
+!server/db/.gitkeep
+android3-screen.png
