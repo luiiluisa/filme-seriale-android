@@ -7,6 +7,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,12 +24,17 @@ import ro.pdm.filmeseriale.film.location.Proximity
 import ro.pdm.filmeseriale.film.location.ProximitySensorMonitor
 import java.util.Locale
 
+private val defaultMapCenter = FilmLocation(46.77120, 23.58990)
+
 @Composable
 fun FilmLocationSection(
     location: FilmLocation?,
+    selectedLocation: FilmLocation?,
     enabled: Boolean,
     locating: Boolean,
     message: String?,
+    onSelect: (FilmLocation?) -> Unit,
+    onSaveLocation: () -> Unit,
     onLocate: () -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
@@ -46,34 +53,54 @@ fun FilmLocationSection(
         },
         style = MaterialTheme.typography.bodySmall,
     )
-    OutlinedButton(onClick = onLocate, enabled = enabled && !locating) {
-        Text(if (locating) "Se caută locația…" else "Folosește locația telefonului")
-    }
-    message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    if (location != null) {
-        AnimatedLocation(visible = sensor != Proximity.NEAR) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    AnimatedLocation(visible = sensor != Proximity.NEAR) {
+        Column {
+            if (location != null) {
                 Text(
                     String.format(Locale.ROOT, "%.5f, %.5f", location.latitude, location.longitude),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                TextButton(onClick = { showMap = true }) { Text("Arată pe hartă") }
             }
+            TextButton(
+                enabled = enabled,
+                onClick = {
+                    onSelect(location)
+                    showMap = true
+                },
+            ) { Text("Arată pe hartă") }
         }
-        if (showMap) {
-            Dialog(onDismissRequest = { showMap = false }) {
-                Surface(shape = MaterialTheme.shapes.large) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text("Locația vizionării", style = MaterialTheme.typography.titleLarge)
-                        AnimatedLocation(visible = sensor != Proximity.NEAR) {
-                            ViewingMap(location)
+    }
+    if (showMap) {
+        Dialog(onDismissRequest = { if (!locating) showMap = false }) {
+            Surface(shape = MaterialTheme.shapes.large) {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+                    Text("Locația vizionării", style = MaterialTheme.typography.titleLarge)
+                    AnimatedLocation(visible = sensor != Proximity.NEAR) {
+                        Column {
+                            Text("Atinge harta pentru a alege un punct.")
+                            ViewingMap(
+                                location = selectedLocation ?: defaultMapCenter,
+                                showPin = selectedLocation != null,
+                                onPick = { if (!locating) onSelect(it) },
+                            )
+                            OutlinedButton(onClick = onLocate, enabled = !locating) {
+                                Text(if (locating) "Se caută locația…" else "Folosește locația telefonului")
+                            }
+                            message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                            Button(
+                                enabled = selectedLocation != null && !locating,
+                                onClick = {
+                                    onSaveLocation()
+                                    showMap = false
+                                },
+                            ) { Text("Salvează această locație") }
                         }
-                        if (sensor == Proximity.NEAR) {
-                            Text("Îndepărtează telefonul pentru a vedea harta.")
-                        }
-                        TextButton(onClick = { showMap = false }, modifier = Modifier.align(Alignment.End)) {
-                            Text("Închide")
-                        }
+                    }
+                    if (sensor == Proximity.NEAR) {
+                        Text("Îndepărtează telefonul pentru a vedea harta.")
+                    }
+                    TextButton(onClick = { showMap = false }, enabled = !locating, modifier = Modifier.align(Alignment.End)) {
+                        Text("Închide")
                     }
                 }
             }

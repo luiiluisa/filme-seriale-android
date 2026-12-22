@@ -51,6 +51,8 @@ class FilmViewModel(private val id: String?) : ViewModel() {
         private set
     var locationMessage by mutableStateOf<String?>(null)
         private set
+    var selectedLocation by mutableStateOf<FilmLocation?>(null)
+        private set
 
     init {
         load()
@@ -106,7 +108,7 @@ class FilmViewModel(private val id: String?) : ViewModel() {
         viewModelScope.launch {
             try {
                 val location = AppContainer.filmLocationSource.current()
-                if (location != null) form = form.copy(location = location)
+                if (location != null) selectedLocation = location
                 else locationMessage = "Locația nu este disponibilă. Activează locația și încearcă din nou."
             } catch (_: SecurityException) {
                 locationDenied()
@@ -118,6 +120,16 @@ class FilmViewModel(private val id: String?) : ViewModel() {
 
     fun locationDenied() {
         locationMessage = "Permite accesul la locație pentru a o atașa titlului."
+    }
+
+    fun selectLocation(location: FilmLocation?) {
+        selectedLocation = location
+        locationMessage = null
+    }
+
+    fun saveLocation() {
+        val location = selectedLocation ?: return
+        form = form.copy(location = location)
     }
 
     fun delete() {
@@ -208,7 +220,13 @@ fun FilmScreen(id: String?, onClose: () -> Unit) {
                     Text("Vizionat")
                 }
                 FilmLocationSection(
-                    form.location, enabled, model.locating, model.locationMessage,
+                    location = form.location,
+                    selectedLocation = model.selectedLocation,
+                    enabled = enabled,
+                    locating = model.locating,
+                    message = model.locationMessage,
+                    onSelect = model::selectLocation,
+                    onSaveLocation = model::saveLocation,
                     onLocate = {
                         if (AppContainer.filmLocationSource.hasPermission()) model.locate()
                         else locationPermission.launch(arrayOf(
