@@ -30,7 +30,7 @@ object AppContainer {
     }
 
     private val retrofit = Retrofit.Builder()
-        .baseUrl("http://10.0.2.2:3304/")
+        .baseUrl("http://10.0.2.2:3001/")
         .addConverterFactory(GsonConverterFactory.create())
         .build()
 
@@ -49,7 +49,7 @@ object AppContainer {
         FilmRepository(
             retrofit.create(FilmService::class.java),
             authRepository,
-            FilmUpdates(OkHttpClient(), "ws://10.0.2.2:3304/"),
+            FilmUpdates(OkHttpClient(), "ws://10.0.2.2:3001/"),
             database.filmDao(),
             preferences,
         )
@@ -71,4 +71,3 @@ fun Throwable.requestMessage(): String = when {
     this is java.io.IOException -> "Nu se poate conecta la server. Verifică dacă serverul rulează."
     else -> "Cererea nu a putut fi finalizată."
 }
-

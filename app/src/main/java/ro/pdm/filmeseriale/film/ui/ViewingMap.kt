@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,6 +17,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -33,11 +35,12 @@ private const val TILE_SIZE = 256
 private data class Tile(val column: Int, val row: Int)
 
 @Composable
-fun ViewingMap(location: FilmLocation) {
+fun ViewingMap(location: FilmLocation, showPin: Boolean, onPick: (FilmLocation) -> Unit) {
     val context = LocalContext.current
     var zoom by rememberSaveable { mutableIntStateOf(15) }
     var attempt by remember { mutableIntStateOf(0) }
     var noBrowser by remember { mutableStateOf(false) }
+    val pickLocation by rememberUpdatedState(onPick)
     Column {
         BoxWithConstraints(
             Modifier.fillMaxWidth().height(280.dp).background(Color(0xFFE9E9E9)).clipToBounds(),
@@ -82,9 +85,21 @@ fun ViewingMap(location: FilmLocation) {
                 }
             } else {
                 Canvas(
-                    Modifier.fillMaxSize().semantics {
-                        contentDescription = "Hartă OpenStreetMap cu pinul locației"
-                    },
+                    Modifier.fillMaxSize()
+                        .pointerInput(left, top, width, worldSize) {
+                            detectTapGestures { point ->
+                                val scale = width / size.width
+                                val x = left + point.x * scale
+                                val y = (top + point.y * scale).coerceIn(0.0, worldSize)
+                                val longitude = ((x / worldSize % 1 + 1) % 1) * 360 - 180
+                                val latitude = Math.toDegrees(atan(sinh(PI * (1 - 2 * y / worldSize))))
+                                pickLocation(FilmLocation(latitude, longitude))
+                            }
+                        }
+                        .semantics {
+                            contentDescription = if (showPin) "Hartă OpenStreetMap cu pinul locației"
+                            else "Hartă OpenStreetMap"
+                        },
                 ) {
                     val scale = size.width / width
                     val tileSize = ceil(TILE_SIZE * scale).toInt()
@@ -98,10 +113,12 @@ fun ViewingMap(location: FilmLocation) {
                             dstSize = IntSize(tileSize, tileSize),
                         )
                     }
-                    val pin = center - Offset(0f, 9.dp.toPx())
-                    drawLine(Color(0xFFB91C1C), pin, center + Offset(0f, 5.dp.toPx()), 4.dp.toPx())
-                    drawCircle(Color.White, 9.dp.toPx(), pin)
-                    drawCircle(Color(0xFFB91C1C), 7.dp.toPx(), pin)
+                    if (showPin) {
+                        val pin = center - Offset(0f, 9.dp.toPx())
+                        drawLine(Color(0xFFB91C1C), pin, center + Offset(0f, 5.dp.toPx()), 4.dp.toPx())
+                        drawCircle(Color.White, 9.dp.toPx(), pin)
+                        drawCircle(Color(0xFFB91C1C), 7.dp.toPx(), pin)
+                    }
                 }
             }
             Row(
@@ -117,7 +134,7 @@ fun ViewingMap(location: FilmLocation) {
                 style = MaterialTheme.typography.labelSmall,
             )
         }
-        TextButton(onClick = {
+        if (showPin) TextButton(onClick = {
             val marker = "mlat=${location.latitude}&mlon=${location.longitude}"
             val center = "map=$zoom/${location.latitude}/${location.longitude}"
             try {

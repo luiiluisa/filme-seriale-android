@@ -12,7 +12,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "ro.pdm.filmeseriale.android2check"
+        applicationId = "ro.pdm.filmeseriale"
         minSdk = 24
         targetSdk = 36
         versionCode = 1
@@ -66,4 +66,3 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
-
